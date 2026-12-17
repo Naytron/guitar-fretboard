@@ -1298,6 +1298,14 @@ code {
     margin-top: 0.75rem;
   }
 
+  .instrument-stage .stage-header > .readout {
+    flex-basis: 48rem;
+  }
+
+  .instrument-stage .stage-header > .stage-tools {
+    flex-basis: 24rem;
+  }
+
   .practice-settings .range-ends {
     display: none;
   }
