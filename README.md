@@ -25,7 +25,7 @@ There are **five interactive views**:
 - Pick a **root** and a **scale/mode/chord**; the fretboard highlights the notes.
 - **Root** notes and **scale tones** are colour-coded; toggle "show every note" to see the whole
   neck with out-of-scale notes dimmed.
-- Choose **1–24 frets**, and **sharp/flat spelling** (Auto picks the right one for the key, e.g.
+- Choose **12–24 frets**, and **sharp/flat spelling** (Auto picks the right one for the key, e.g.
   G major → F♯, F major → B♭).
 - A built-in **self-test** verifies the note math on every load.
 

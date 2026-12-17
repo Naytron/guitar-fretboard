@@ -60,6 +60,10 @@
     const inScale = scaleSet(rootPc, def.steps);
     const compare = Boolean(els.compare?.checked);
     const inMajor = compare ? scaleSet(rootPc, SCALES.major.steps) : null;
+    // Parallel-major dots are named as degrees of that major scale (A major's 3rd is C♯, not D♭).
+    const majorNames = compare
+      ? new Map(spellScale(rootPc, SCALES.major, flats).map((name, index) => [(rootPc + SCALES.major.steps[index]) % 12, name]))
+      : null;
     const labelMode = els.labelMode.value;
     const showDegrees = labelMode !== 'notes';
     const degrees = new Map(
@@ -157,7 +161,7 @@
           else dot.classList.add('ghost');
           if (compare && isIn && !isRoot && !inMajor.has(pc)) dot.classList.add('altered');
           const degree = degrees.get(pc);
-          const name = isIn ? noteNames.get(pc) : nameFor(pc, flats);
+          const name = isIn ? noteNames.get(pc) : inParallel ? majorNames.get(pc) : nameFor(pc, flats);
           dot.textContent = labelMode === 'intervals' ? degree.label : name;
           if (showDegrees && isIn && degree.altered) {
             dot.classList.add(`degree-${degree.direction}`, degree.magnitude > 1 ? 'degree-double' : 'degree-single');
@@ -177,6 +181,13 @@
     }
 
     els.board.replaceChildren(grid);
+    // On a neck that scrolls sideways (phones), bring the chosen position into view.
+    if (window) {
+      const first = grid.children[1 + window.start];
+      const last = grid.children[1 + window.end];
+      const span = last.offsetLeft + last.offsetWidth - first.offsetLeft;
+      els.board.scrollLeft = first.offsetLeft - grid.children[0].offsetLeft - (els.board.clientWidth - span) / 2;
+    }
     PageState.sync();
   }
 

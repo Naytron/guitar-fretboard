@@ -227,9 +227,10 @@ function scalePrefersFlats(rootPc, scaleKey) {
 }
 
 function spellScale(rootPc, scale, useFlats) {
-  return scale.steps.length === 7
-    ? spellChord(rootPc, { steps: scale.steps, labels: ['R', '2', '3', '4', '5', '6', '7'] }, useFlats)
-    : scale.steps.map(step => nameFor((rootPc + step) % 12, useFlats));
+  // Chromatic has no degree letters to honour; everything else is spelled by degree (blues ♭5 = E♭, never D♯).
+  if (scale.steps.length === 12) return scale.steps.map(step => nameFor((rootPc + step) % 12, useFlats));
+  const labels = degreeLabelsFor(scale).map(degree => (degree.degree === 1 ? 'R' : degree.label));
+  return spellChord(rootPc, { steps: scale.steps, labels }, useFlats);
 }
 
 function diatonicChords(rootPc, scale, useSevenths = false, useFlats = keyPrefersFlats(rootPc, scale.family)) {

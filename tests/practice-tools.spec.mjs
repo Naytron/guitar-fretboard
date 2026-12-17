@@ -94,6 +94,12 @@ test.describe('parallel-major comparison', () => {
     expect(new URL(page.url()).searchParams.get('compare')).toBe('true');
   });
 
+  test('names parallel-only notes as degrees of the major scale in a flat-spelled mode', async ({ page }) => {
+    await page.goto('/modes.html?key=9&mode=phrygian&compare=true&labels=notes');
+    const parallel = await page.locator('.note.parallel').allTextContents();
+    expect(new Set(parallel)).toEqual(new Set(['B', 'C♯', 'F♯', 'G♯']));
+  });
+
   test('Ionian compares as identical to major', async ({ page }) => {
     await page.goto('/modes.html?key=0&compare=true');
     await expect(page.locator('#compare-summary')).toContainText('identical');
@@ -251,6 +257,19 @@ test.describe('position filter', () => {
     await page.locator('#position').selectOption('all');
     await expect(page.locator('.note.out-of-position')).toHaveCount(0);
     expect(new URL(page.url()).searchParams.has('pos')).toBe(false);
+  });
+
+  test('scrolls a sideways-scrolling neck to the chosen position', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/index.html?key=9&scale=minor_pentatonic&pos=1');
+    const visible = await page.locator('.note:not(.out-of-position)').evaluateAll((notes) => {
+      const board = document.getElementById('fretboard').getBoundingClientRect();
+      return notes.every((note) => {
+        const box = note.getBoundingClientRect();
+        return box.left >= board.left && box.right <= board.right;
+      });
+    });
+    expect(visible).toBe(true);
   });
 });
 
