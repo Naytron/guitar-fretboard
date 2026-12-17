@@ -3,8 +3,8 @@ const QuizEngine = (() => {
   const theory = typeof module !== 'undefined' && module.exports
     ? require('./fretboard.engine.js')
     : { STRINGS, CHORDS, SCALES, MODES, MODE_ORDER, SHARP, FLAT, noteAt, nameFor, spellChord, diatonicChords, scalePrefersFlats, modeStepPattern, modeDegree, parentMajorPc, modeCharacteristics, scaleDegreeLabels };
-  const defaults = { activity: 'notes', direction: 'name', string: 'all', frets: 5, notes: 'natural', key: 7, scale: 'major', advanced: false };
-  const activities = { notes: 'Fretboard notes', intervals: 'Intervals', chords: 'Chord tones', roman: 'Roman numerals', modes: 'Modes' };
+  const defaults = { activity: 'notes', direction: 'name', string: 'all', frets: 5, notes: 'natural', key: 7, scale: 'major', advanced: false, timer: 0 };
+  const activities = { notes: 'Fretboard notes', intervals: 'Intervals', chords: 'Chord tones', roman: 'Roman numerals', modes: 'Modes', ear: 'Ear training' };
   const intervals = ['Unison', 'Minor 2nd', 'Major 2nd', 'Minor 3rd', 'Major 3rd', 'Perfect 4th', 'Tritone', 'Perfect 5th', 'Minor 6th', 'Major 6th', 'Minor 7th', 'Major 7th', 'Octave'];
   const naturalPitches = [0, 2, 4, 5, 7, 9, 11];
   const pitchLabel = pc => theory.SHARP[pc] === theory.FLAT[pc] ? theory.SHARP[pc] : `${theory.SHARP[pc]} / ${theory.FLAT[pc]}`;
@@ -18,7 +18,7 @@ const QuizEngine = (() => {
         !['all', '1', '2', '3', '4', '5', '6'].includes(result.string) ||
         ![5, 12].includes(result.frets) || !['natural', 'chromatic'].includes(result.notes) ||
         !Number.isInteger(result.key) || result.key < 0 || result.key > 11 ||
-        !['major', 'natural_minor'].includes(result.scale) || typeof result.advanced !== 'boolean') {
+        !['major', 'natural_minor'].includes(result.scale) || typeof result.advanced !== 'boolean' || ![0, 60].includes(result.timer)) {
       throw new Error('Invalid quiz settings. Choose a supported activity, string, range, and key.');
     }
     return result;
@@ -54,7 +54,7 @@ const QuizEngine = (() => {
               id: `note:${string}:${position.fret}`, skill: `String ${string}: ${pitchLabel(position.pc)}`,
               prompt: `What note is on string ${string}, fret ${position.fret}?`,
               correct: option(position.pc, pitchLabel(position.pc)), candidates: pitches.map(pc => option(pc, pitchLabel(pc))),
-              board: { strings: [string], frets: s.frets, marks: [{ ...position, text: '?' }] },
+              board: { strings: strings(s), frets: s.frets, marks: [{ ...position, text: '?' }] },
               explanation: `String ${string} is tuned to ${pitchLabel(open(string))}. Count ${position.fret} semitone(s) up to ${pitchLabel(position.pc)}. Fret 12 repeats the open-string note.`,
             });
           }
@@ -66,7 +66,7 @@ const QuizEngine = (() => {
               id: `find:${string}:${pc}`, skill: `String ${string}: ${pitchLabel(pc)}`,
               prompt: `Find ${pitchLabel(pc)} on string ${string}, frets 0–${s.frets}.`,
               correct: option(pc, pitchLabel(pc)), valid: valid.map(p => `${p.string}:${p.fret}`),
-              board: { strings: [string], frets: s.frets, marks: [] },
+              board: { strings: strings(s), frets: s.frets, marks: [] },
               explanation: `${pitchLabel(pc)} is at fret ${valid.map(p => p.fret).join(' or ')} on string ${string}. Any of these positions is correct.`,
             });
           }
@@ -146,6 +146,31 @@ const QuizEngine = (() => {
           });
         }
       }
+    } else if (s.activity === 'ear') {
+      // Heard, not seen: intervals rise from the chosen key's root; chords are root-position triads or 7ths.
+      const root = 48 + s.key;
+      const intervalOptions = intervals.slice(1).map((label, index) => option(index + 1, label));
+      for (let distance = 1; distance <= 12; distance++) {
+        questions.push({
+          id: `ear:interval:${distance}`, skill: `Hear: ${intervals[distance]}`,
+          prompt: 'Listen: what interval do you hear?',
+          correct: option(distance, intervals[distance]), candidates: intervalOptions,
+          audio: { kind: 'melody', midis: [root, root + distance] },
+          explanation: `That was ${intervals[distance].toLowerCase()}: ${distance} semitone(s), or ${distance} fret(s) up one string.`,
+        });
+      }
+      const qualities = s.advanced ? ['major', 'minor', 'diminished', 'augmented', 'dom7'] : ['major', 'minor'];
+      const qualityOptions = qualities.map(key => option(key, theory.CHORDS[key].name));
+      for (const quality of qualities) {
+        const chord = theory.CHORDS[quality];
+        questions.push({
+          id: `ear:chord:${quality}`, skill: `Hear: ${chord.name} chord`,
+          prompt: 'Listen: what chord quality do you hear?',
+          correct: option(quality, chord.name), candidates: qualityOptions,
+          audio: { kind: 'chord', midis: chord.steps.map(step => root + step) },
+          explanation: `That was a ${chord.name.toLowerCase()} chord: ${chord.labels.join(' · ')}. Major sounds bright, minor darker, diminished tense, augmented unresolved, dominant 7 bluesy.`,
+        });
+      }
     } else {
       const flats = theory.scalePrefersFlats(s.key, s.scale);
       const chords = theory.diatonicChords(s.key, theory.SCALES[s.scale], false, flats);
@@ -170,17 +195,19 @@ const QuizEngine = (() => {
     const candidates = pool(config).filter(question => !skills || skills.includes(question.skill));
     if (!candidates.length) throw new Error('No questions match these settings. Choose more strings or a wider fret range.');
     const questions = [];
-    while (questions.length < 10) {
+    // A timed drill keeps serving questions until the clock runs out.
+    const count = config.timer ? 100 : 10;
+    while (questions.length < count) {
       const cycle = shuffle(candidates, random);
       if (questions.length && cycle.length > 1 && cycle[0].id === questions.at(-1).id) {
         [cycle[0], cycle[1]] = [cycle[1], cycle[0]];
       }
       for (const question of cycle) {
         questions.push({ ...question, options: question.valid ? [] : choices(question.correct, question.candidates, random) });
-        if (questions.length === 10) break;
+        if (questions.length === count) break;
       }
     }
-    return { settings: config, questions, index: 0, results: [], assisted: false, review: false, poolSize: candidates.length };
+    return { settings: config, questions, index: 0, results: [], assisted: false, review: false, timed: Boolean(config.timer), poolSize: candidates.length };
   }
 
   function answer(session, value) {
@@ -204,7 +231,7 @@ const QuizEngine = (() => {
     const missed = {};
     for (const result of session.results) if (!result.correct || result.assisted) missed[result.skill] = (missed[result.skill] || 0) + 1;
     return {
-      settings: session.settings, total: session.questions.length,
+      settings: session.settings, total: session.timed ? session.results.length : session.questions.length,
       correct: session.results.filter(result => result.correct && !result.assisted).length,
       assisted: session.results.filter(result => result.assisted).length, missed,
     };
@@ -216,7 +243,7 @@ const QuizEngine = (() => {
       return result && (!result.correct || result.assisted);
     });
     if (!questions.length) throw new Error('There are no missed questions to retry.');
-    return { ...session, questions, index: 0, results: [], assisted: false, review: true };
+    return { ...session, questions, index: 0, results: [], assisted: false, review: true, timed: false };
   }
 
   return { defaults, activities, intervals, pitchLabel, settings, pool, start, answer, assist, next, summary, retry };

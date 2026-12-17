@@ -12,7 +12,7 @@ There are **five interactive views**:
   triads or seventh chords, Roman numerals, and common progression sequences.
 - **Modes** (`modes.html`) — choose a tonic and any of the seven diatonic modes. See its fretboard,
   complete W/H pattern, and note-to-note whole/half steps including the return to the octave.
-- **Quiz** (`quiz.html`) — ten-question, untimed lessons for fretboard notes, intervals,
+- **Quiz** (`quiz.html`) — ten-question lessons or 60-second drills for fretboard notes, ear training, intervals,
   chord tones, and Roman numerals, with explanations and separate missed-question review.
 
 **▶ Azure production:** https://orange-grass-0f2e6e11e.7.azurestaticapps.net/ &nbsp;·&nbsp;
@@ -127,7 +127,12 @@ select a position in the **Find a note** exercise. On the interactive neck, arro
 Home/End jump to the beginning/end, and Enter/Space submits. Feedback is announced and focus
 moves to Next; the learner controls when to continue.
 
-- **Notes:** start with natural notes on frets 0–5, on one or all strings. Expand to frets
+- **Ear training:** hear an interval or a chord (major/minor, or add diminished, augmented and
+  dominant 7) and name it. **Play the sound** repeats it.
+- **60-second drill:** set **Pace** to a 60-second drill on any activity. Questions advance on their
+  own; the result shows how many you got right and your best for that activity.
+- **Notes:** start with natural notes on frets 0–5, on one or all strings (all strings shows the
+  whole neck). Expand to frets
   0–12 and chromatic targets. Sharp/flat equivalents share one choice; finding either octave
   position in the selected range is accepted. Standard six-string tuning only.
 - **Intervals:** identify ascending simple intervals from an open-string root through the
@@ -201,9 +206,30 @@ characteristic tone(s). Clicking a chip selects that mode and tonic; the sentenc
   interval mode mark `♭`/`♯` intervals with the same rings. Switching labels keeps the readout,
   legend, and fretboard in place. Outside-scale dots use conventional semitone intervals.
   URL parameter: `labels=notes|intervals|both`; older `labels=degrees` links still open Intervals.
-- **Position filter** (Scales, Modes). Choose Whole neck or Positions 1–5: a five-fret window
-  anchored on the low-E root in CAGED order dims every other note so you can learn one shape
-  at a time.
+- **Position filter** (Scales, Modes). Choose Whole neck, one of the five named CAGED boxes
+  (Position 1 · E shape, 2 · D shape, 3 · C shape, 4 · A shape, 5 · G shape), or for seven-note
+  scales one of seven **three-notes-per-string** patterns (`pos=3nps-1` … `3nps-7`). Everything
+  outside the pattern dims, and on a phone the neck scrolls so the pattern is centred.
+- **Instrument menu** (header, every page). Pick a tuning (Standard, Half step down, Drop D,
+  DADGAD, Open G, Open D), a capo (frets 1–7; fret numbers then count from the capo) and a
+  **left-handed** neck that mirrors every fretboard so the nut is on the right. Necks, chord
+  shapes, lessons and the Quiz all follow it. Saved in this browser only.
+- **Hear the neck.** Tap any dot to hear that exact string and fret. While a scale, chord or
+  progression plays, the dots sounding at that pitch light up.
+- **Practice tools** (the **Tools** menu beside Play). Tempo 40–200 BPM, **Loop playback**, a
+  **metronome** with an accented downbeat, and a **root drone** that follows the selected key.
+  Scales and modes play up and back down at the chosen tempo.
+- **Playable chord shapes** (Chords). Under each full-neck map, movable CAGED voicings (E, A, D,
+  C and G shapes) are drawn as chord boxes with finger numbers, barres and open/muted strings.
+  Every voicing is checked by the engine (root in the bass, all chord tones present, at most a
+  four-fret span); tap a box to strum it. Shapes that do not fit the current tuning are hidden.
+- **Backing track** (Progressions). **Solo over it** shows the key's scale on one neck. **Play
+  backing track** loops the progression (a bar per chord: bass root plus two strums) and lights
+  up the current chord's tones on that scale so you can aim for them.
+- **Daily streak.** Playing, answering a quiz question or tapping a dot counts as practice for
+  the day; the header shows your current streak. Saved in this browser only.
+- **Install and offline.** A web manifest, icon and service worker make the site installable;
+  after one online visit every page opens offline (network first, cache as the fallback).
 - **Print.** A print stylesheet strips navigation, controls, and buttons, fits the fretboard to
   the page, and keeps the current lesson and the mode strip, so any view prints as a handout.
 
@@ -221,7 +247,9 @@ characteristic tone(s). Clicking a chip selects that mode and tonic; the sentenc
 | `lessons.ui.js`, `lessons.css` | Accessible three-level lesson tab panel and mode strip styling |
 | `practice-layout.js` | Responsive native disclosures for diagram controls |
 | `page-state.js` | Mirrors validated control state to the URL and powers Copy link |
-| `playback.js` | Web Audio plucked-tone playback for scales, chords, and progressions |
+| `playback.js` | Web Audio playback, tap-to-hear, sounding highlights, tempo, loop, metronome, drone |
+| `app.js` | Instrument menu (tuning, capo, left-handed), daily streak, service worker registration |
+| `sw.js`, `manifest.webmanifest`, `icon.svg` | Offline cache, install manifest and app icon |
 | `les-paul.svg` | Locally served CC0 Les Paul illustration used in every hero |
 | `styles.css` | Fretboard + UI styling (all views) |
 | `theme.js` | Applies the light/dark theme before rendering |

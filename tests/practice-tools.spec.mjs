@@ -57,7 +57,7 @@ test.describe('audio playback', () => {
   test('play buttons toggle pressed state and reset when playback finishes', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('/index.html?frets=12');
-    const play = page.locator('#play-controls .play-button');
+    const play = page.locator('#play-controls > .play-button');
     await expect(play).toHaveText(/Play scale/);
     await expect(play).toHaveAttribute('aria-pressed', 'false');
     await play.click();
@@ -72,7 +72,7 @@ test.describe('audio playback', () => {
     expect(await cards.count()).toBeGreaterThan(0);
     expect(await page.locator('.chord-card .play-button').count()).toBe(await cards.count());
     await page.goto('/progressions.html');
-    await expect(page.locator('#play-controls .play-button')).toHaveText(/Play progression/);
+    await expect(page.locator('#play-controls > .play-button')).toHaveText(/Play progression/);
     expect(await page.locator('#diatonic-chords .play-button').count()).toBe(7);
   });
 });

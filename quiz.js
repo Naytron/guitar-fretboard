@@ -22,10 +22,11 @@
   }
 
   function savedSettings(value) {
-    if (!value || Object.keys(QuizEngine.defaults).some(key => !Object.hasOwn(value, key))) {
+    // `timer` arrived later; older saved settings without it stay valid and default to untimed.
+    if (!value || Object.keys(QuizEngine.defaults).some(key => key !== 'timer' && !Object.hasOwn(value, key))) {
       throw new Error('Saved Quiz settings are incomplete. Reset Quiz data to use the current format.');
     }
-    return QuizEngine.settings(value);
+    return QuizEngine.settings({ timer: 0, ...value });
   }
 
   function validSummary(item) {
@@ -62,7 +63,7 @@
     }
   }
 
-  const fields = ['direction', 'string', 'frets', 'notes', 'key', 'scale', 'advanced'];
+  const fields = ['direction', 'string', 'frets', 'notes', 'key', 'scale', 'advanced', 'timer'];
   function configure() {
     for (const field of fields) $(`quiz-${field}`).value = String(config[field]);
     for (const button of $('activities').children) button.setAttribute('aria-pressed', String(button.value === config.activity));
@@ -76,13 +77,15 @@
       chords: 'R means root. Other labels identify the chord interval, such as 3 (major third) or ♭3 (minor third).',
       roman: 'Major and natural-minor triads only. Capitalization and ° are part of the chord quality.',
       modes: 'Name modes from their W/H pattern and degree, find the parent major key of a mode on your chosen tonic, and spot each mode\'s characteristic tone.',
+      ear: 'Listen, then name the interval or chord quality. Turn your sound on. Key sets the starting pitch; Chord difficulty adds diminished, augmented and dominant 7.',
     };
     $('activity-help').textContent = help[config.activity];
+    $('quiz-start').textContent = config.timer ? 'Start 60-second drill' : 'Start 10-question lesson';
   }
 
   function readConfig() {
     const values = Object.fromEntries(fields.map(field => [field, $(`quiz-${field}`).value]));
-    return QuizEngine.settings({ ...values, activity: config.activity, frets: Number(values.frets), key: Number(values.key), advanced: values.advanced === 'true' });
+    return QuizEngine.settings({ ...values, activity: config.activity, frets: Number(values.frets), key: Number(values.key), advanced: values.advanced === 'true', timer: Number(values.timer) });
   }
 
   function show(view) {
@@ -115,7 +118,61 @@
     $('quiz-error').textContent = '';
     persist();
     show('session');
+    startClock();
     render();
+  }
+
+  /* ---- Timed drill: a 60-second clock; the lesson ends when it runs out ---- */
+  let clock = null;
+  let deadline = 0;
+  const DRILL_KEY = 'fretboard-lab.drill.v1';
+
+  function stopClock() {
+    clearInterval(clock);
+    clock = null;
+  }
+
+  function startClock() {
+    stopClock();
+    if (!session.timed) return;
+    deadline = Date.now() + session.settings.timer * 1000;
+    clock = setInterval(() => {
+      if (Date.now() >= deadline) { stopClock(); finish(); return; }
+      progress();
+    }, 250);
+  }
+
+  function progress() {
+    const secondsLeft = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    $('quiz-progress').textContent = session.timed
+      ? `Drill · ${secondsLeft} s left · ${session.results.filter(result => result.correct).length} correct`
+      : `${session.review ? 'Review round' : 'Lesson'} · ${session.index + 1} of ${session.questions.length}`;
+  }
+
+  function bestDrill(activity, correct) {
+    let best = {};
+    try { best = JSON.parse(localStorage.getItem(DRILL_KEY) || '{}') || {}; } catch { /* not persisted */ }
+    const previous = Number.isInteger(best[activity]) ? best[activity] : 0;
+    if (correct > previous) {
+      best[activity] = correct;
+      try { localStorage.setItem(DRILL_KEY, JSON.stringify(best)); } catch { /* not persisted */ }
+    }
+    return Math.max(previous, correct);
+  }
+
+  /* Ear-training questions carry a sound instead of a board. */
+  function renderAudio(question, answered) {
+    const holder = $('quiz-audio');
+    holder.replaceChildren();
+    if (!question.audio) return;
+    const play = () => (question.audio.kind === 'chord'
+      ? Playback.playChord(question.audio.midis)
+      : Playback.playMelody(question.audio.midis));
+    const button = node('button', answered ? '▶ Hear it again' : '▶ Play the sound', 'quiz-primary');
+    button.type = 'button';
+    button.addEventListener('click', play);
+    holder.append(button);
+    if (!answered) play();
   }
 
   function renderBoard(question, answered) {
@@ -175,11 +232,12 @@
     if (session.index >= session.questions.length) return finish();
     const question = session.questions[session.index];
     const result = session.results[session.index];
-    $('quiz-progress').textContent = `${session.review ? 'Review round' : 'Lesson'} · ${session.index + 1} of ${session.questions.length}`;
+    progress();
     $('question-title').textContent = question.prompt;
     $('quiz-pool-note').textContent = !session.review && session.poolSize < 10
       ? `These settings have ${session.poolSize} unique questions. They repeat only after the pool is exhausted.` : '';
     renderBoard(question, Boolean(result));
+    renderAudio(question, Boolean(result));
     $('quiz-options').replaceChildren();
     for (const answer of question.options) {
       const button = node('button', answer.label);
@@ -197,18 +255,43 @@
     $('quiz-next').textContent = session.index === session.questions.length - 1 ? 'See results' : 'Next question';
     $('quiz-hint').hidden = Boolean(result);
     $('quiz-hint').disabled = session.assisted;
-    $('quiz-reveal').hidden = Boolean(result);
+    $('quiz-reveal').hidden = Boolean(result) || session.timed;
+    $('quiz-hint').hidden ||= session.timed;
     if (!session.assisted) $('quiz-hint-text').textContent = '';
     (result ? $('quiz-next') : $('question-title')).focus();
   }
 
   function submit(value) {
     session = QuizEngine.answer(session, value);
+    document.dispatchEvent(new CustomEvent('fretboard:practice'));
     render();
+    // Drills move on by themselves so the clock measures recall, not clicking.
+    if (session.timed && clock) {
+      const index = session.index;
+      setTimeout(() => {
+        if (!clock || session.index !== index) return;
+        session = QuizEngine.next(session);
+        render();
+      }, session.results.at(-1).correct ? 400 : 1200);
+    }
   }
 
   function finish() {
+    stopClock();
+    Playback.stop();
     const result = QuizEngine.summary(session);
+    if (session.timed) {
+      // Drills are kept apart from the 10-question lesson history; only the best score is remembered.
+      const best = bestDrill(session.settings.activity, result.correct);
+      show('results');
+      $('results-title').textContent = 'Drill complete';
+      $('quiz-score').textContent = `${result.correct} correct out of ${result.total} answered in ${session.settings.timer} seconds. Best for ${QuizEngine.activities[session.settings.activity]}: ${best}.`;
+      $('quiz-missed').replaceChildren(...Object.entries(result.missed).map(([skill, count]) => node('li', `${skill}: ${count} to revisit`)));
+      $('quiz-retry').hidden = !Object.keys(result.missed).length;
+      historyView();
+      $('results-title').focus();
+      return;
+    }
     if (!saved && !session.review) {
       history = [...history, result].slice(-40);
       saved = true;
@@ -253,7 +336,7 @@
     }
     configure();
     historyView();
-    $('quiz-settings').addEventListener('change', () => { config = readConfig(); persist(); });
+    $('quiz-settings').addEventListener('change', () => { config = readConfig(); persist(); configure(); });
     $('quiz-settings').addEventListener('submit', event => { event.preventDefault(); begin(); });
     $('quiz-next').addEventListener('click', () => { session = QuizEngine.next(session); render(); });
     $('quiz-hint').addEventListener('click', () => {
@@ -261,7 +344,9 @@
       const question = session.questions[session.index];
       $('quiz-hint-text').textContent = question.board
         ? 'Each fret is one semitone. Start at the open-string note; E–F and B–C are half steps. Other neighboring natural notes are a whole step apart.'
-        : session.settings.activity === 'modes'
+        : session.settings.activity === 'ear'
+          ? 'Hum both notes and count the half steps between them, or find the second note on one string from the first. For chords: major sounds bright, minor darker, diminished tense, augmented unresolved, dominant 7 bluesy.'
+          : session.settings.activity === 'modes'
           ? 'Ionian, Dorian, Phrygian, Lydian, Mixolydian, Aeolian, Locrian — degrees 1 to 7. The parent major key sits that many scale steps below the tonic.'
           : 'Build from the root using the scale or chord formula. Major triads use 0, 4, 7 semitones; minor triads use 0, 3, 7.';
       $('quiz-hint').disabled = true;
@@ -271,7 +356,7 @@
       const question = session.questions[session.index];
       submit(question.valid ? question.valid[0] : question.correct.id);
     });
-    $('quiz-end').addEventListener('click', () => { show('setup'); $('setup-title').scrollIntoView(); });
+    $('quiz-end').addEventListener('click', () => { stopClock(); Playback.stop(); show('setup'); $('setup-title').scrollIntoView(); });
     $('quiz-retry').addEventListener('click', () => { session = QuizEngine.retry(session); show('session'); render(); });
     $('quiz-new').addEventListener('click', () => { show('setup'); configure(); });
     $('quiz-practice-missed').addEventListener('click', () => {

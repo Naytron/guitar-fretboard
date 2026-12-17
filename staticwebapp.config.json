@@ -5,6 +5,12 @@
       "headers": {
         "Cache-Control": "no-store"
       }
+    },
+    {
+      "route": "/sw.js",
+      "headers": {
+        "Cache-Control": "no-cache"
+      }
     }
   ],
   "globalHeaders": {
@@ -17,6 +23,7 @@
     "X-Frame-Options": "DENY"
   },
   "mimeTypes": {
-    ".json": "application/json; charset=utf-8"
+    ".json": "application/json; charset=utf-8",
+    ".webmanifest": "application/manifest+json"
   }
 }

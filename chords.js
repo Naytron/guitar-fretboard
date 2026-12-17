@@ -59,7 +59,10 @@
     neck.setAttribute('role', 'region');
     neck.setAttribute('aria-label', `${rootName} ${chord.name} fretboard, scroll for more frets`);
     neck.appendChild(renderChordFretboard(rootPc, chord, notes, fretCount, labelMode));
-    card.appendChild(neck);
+    const shapesTitle = document.createElement('h4');
+    shapesTitle.className = 'chord-shapes-title';
+    shapesTitle.textContent = 'Playable shapes · tap to strum';
+    card.append(neck, shapesTitle, renderChordShapes(rootPc, chordKey, `${rootName}${chord.symbol}`));
     return card;
   }
 
@@ -113,6 +116,7 @@
       els.frets.addEventListener(ev, render);
       els.labelMode.addEventListener(ev, render);
     });
+    document.addEventListener('instrumentchange', render);
   }
 
   function showSelfTest() {

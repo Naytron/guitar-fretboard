@@ -5,16 +5,19 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = resolve(root, 'dist');
 const expectedFiles = [
+  'app.js',
   'chord-fretboard.js',
   'chords.html',
   'chords.js',
   'fretboard.engine.js',
   'fretboard.js',
+  'icon.svg',
   'index.html',
   'les-paul.svg',
   'lessons.css',
   'lessons.js',
   'lessons.ui.js',
+  'manifest.webmanifest',
   'modes.html',
   'page-state.js',
   'playback.js',
@@ -27,6 +30,7 @@ const expectedFiles = [
   'quiz.js',
   'staticwebapp.config.json',
   'styles.css',
+  'sw.js',
   'theme.js',
   'version.json',
 ];

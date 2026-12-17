@@ -1,0 +1,13 @@
+{
+  "name": "Fretboard Lab",
+  "short_name": "Fretboard Lab",
+  "description": "Practise guitar scales, chords, progressions, modes and fretboard notes, online or offline.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
