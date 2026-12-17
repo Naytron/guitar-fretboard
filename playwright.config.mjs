@@ -8,6 +8,8 @@ export default defineConfig({
     baseURL: 'http://127.0.0.1:4173',
     ...devices['Desktop Chrome'],
     trace: 'retain-on-failure',
+    // Offline caching is covered by its own test; elsewhere it only adds load to the static server.
+    serviceWorkers: 'block',
   },
   webServer: {
     command: 'python3 -m http.server 4173 --directory dist --bind 127.0.0.1',

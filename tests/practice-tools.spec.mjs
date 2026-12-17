@@ -57,7 +57,7 @@ test.describe('audio playback', () => {
   test('play buttons toggle pressed state and reset when playback finishes', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('/index.html?frets=12');
-    const play = page.locator('#play-controls .play-button');
+    const play = page.locator('#play-controls > .play-button');
     await expect(play).toHaveText(/Play scale/);
     await expect(play).toHaveAttribute('aria-pressed', 'false');
     await play.click();
@@ -72,7 +72,7 @@ test.describe('audio playback', () => {
     expect(await cards.count()).toBeGreaterThan(0);
     expect(await page.locator('.chord-card .play-button').count()).toBe(await cards.count());
     await page.goto('/progressions.html');
-    await expect(page.locator('#play-controls .play-button')).toHaveText(/Play progression/);
+    await expect(page.locator('#play-controls > .play-button')).toHaveText(/Play progression/);
     expect(await page.locator('#diatonic-chords .play-button').count()).toBe(7);
   });
 });
@@ -92,6 +92,12 @@ test.describe('parallel-major comparison', () => {
     const parallel = await page.locator('.note.parallel').allTextContents();
     expect(new Set(parallel)).toEqual(new Set(['F♯', 'C♯']));
     expect(new URL(page.url()).searchParams.get('compare')).toBe('true');
+  });
+
+  test('names parallel-only notes as degrees of the major scale in a flat-spelled mode', async ({ page }) => {
+    await page.goto('/modes.html?key=9&mode=phrygian&compare=true&labels=notes');
+    const parallel = await page.locator('.note.parallel').allTextContents();
+    expect(new Set(parallel)).toEqual(new Set(['B', 'C♯', 'F♯', 'G♯']));
   });
 
   test('Ionian compares as identical to major', async ({ page }) => {
@@ -251,6 +257,19 @@ test.describe('position filter', () => {
     await page.locator('#position').selectOption('all');
     await expect(page.locator('.note.out-of-position')).toHaveCount(0);
     expect(new URL(page.url()).searchParams.has('pos')).toBe(false);
+  });
+
+  test('scrolls a sideways-scrolling neck to the chosen position', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/index.html?key=9&scale=minor_pentatonic&pos=1');
+    const visible = await page.locator('.note:not(.out-of-position)').evaluateAll((notes) => {
+      const board = document.getElementById('fretboard').getBoundingClientRect();
+      return notes.every((note) => {
+        const box = note.getBoundingClientRect();
+        return box.left >= board.left && box.right <= board.right;
+      });
+    });
+    expect(visible).toBe(true);
   });
 });
 

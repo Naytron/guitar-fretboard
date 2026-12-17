@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import './test-quiz.mjs';
 import './test-lessons.mjs';
+import './test-features.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -56,6 +57,8 @@ if (Object.keys(CHORDS).length !== 9) {
 
 const JavaScriptFiles = [
   'theme.js',
+  'app.js',
+  'sw.js',
   'fretboard.engine.js',
   'fretboard.js',
   'chords.js',

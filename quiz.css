@@ -48,3 +48,5 @@ div.quiz-position { border: 1px solid var(--cp-border-strong); background: var(-
   .quiz-activities { gap: 0.5rem; }
   .quiz-workspace .quiz-activities button { padding-inline: 0.4rem; }
 }
+.quiz-audio { margin: 0.75rem 0; }
+.quiz-audio:empty { display: none; }

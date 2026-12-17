@@ -22,6 +22,18 @@ for (const key of Object.keys(theory.MODES)) {
     });
   }
 }
+// Non-heptatonic scales and the chord entries on the Scales tab are spelled by degree too.
+const spelled = (root, key) => theory.spellScale(root, theory.SCALES[key], theory.scalePrefersFlats(root, key)).join(' ');
+assert.equal(spelled(9, 'blues'), 'A C D E♭ E G');
+assert.equal(spelled(4, 'blues'), 'E G A B♭ B D');
+assert.equal(spelled(0, 'dom7'), 'C E G B♭');
+assert.equal(spelled(9, 'major_pentatonic'), 'A B C♯ E F♯');
+assert.equal(spelled(0, 'chromatic'), theory.SHARP.join(' '));
+for (const key of Object.keys(theory.SCALES)) {
+  for (let root = 0; root < 12; root++) for (const flats of [true, false]) {
+    assert.equal(theory.spellScale(root, theory.SCALES[key], flats).length, theory.SCALES[key].steps.length);
+  }
+}
 assert.equal(theory.scalePrefersFlats(2, 'dorian'), false);
 assert.throws(() => quiz.settings({ frets: 0 }), /Invalid/);
 assert.throws(() => quiz.settings({ string: '7' }), /Invalid/);

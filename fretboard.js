@@ -55,11 +55,15 @@
     const def = SCALES[scaleKey];
     const fretCount = parseInt(els.frets.value, 10);
     const showAll = els.showAll.checked;
-    const window = positionWindow(rootPc, els.position?.value, fretCount);
+    const inPattern = patternFilter(rootPc, def, els.position, fretCount);
     const flats = useFlatsFor(rootPc);
     const inScale = scaleSet(rootPc, def.steps);
     const compare = Boolean(els.compare?.checked);
     const inMajor = compare ? scaleSet(rootPc, SCALES.major.steps) : null;
+    // Parallel-major dots are named as degrees of that major scale (A major's 3rd is C♯, not D♭).
+    const majorNames = compare
+      ? new Map(spellScale(rootPc, SCALES.major, flats).map((name, index) => [(rootPc + SCALES.major.steps[index]) % 12, name]))
+      : null;
     const labelMode = els.labelMode.value;
     const showDegrees = labelMode !== 'notes';
     const degrees = new Map(
@@ -150,14 +154,16 @@
         if (isIn || showAll || inParallel) {
           const dot = document.createElement('span');
           dot.className = 'note';
-          if (window && (f < window.start || f > window.end)) dot.classList.add('out-of-position');
+          if (inPattern && !inPattern(i, f)) dot.classList.add('out-of-position');
+          dot.dataset.midi = String(str.midi + f);
+          dot.dataset.pc = String(pc);
           if (isIn && isRoot) dot.classList.add('root');
           else if (isIn) dot.classList.add('in-scale');
           else if (inParallel) dot.classList.add('ghost', 'parallel');
           else dot.classList.add('ghost');
           if (compare && isIn && !isRoot && !inMajor.has(pc)) dot.classList.add('altered');
           const degree = degrees.get(pc);
-          const name = isIn ? noteNames.get(pc) : nameFor(pc, flats);
+          const name = isIn ? noteNames.get(pc) : inParallel ? majorNames.get(pc) : nameFor(pc, flats);
           dot.textContent = labelMode === 'intervals' ? degree.label : name;
           if (showDegrees && isIn && degree.altered) {
             dot.classList.add(`degree-${degree.direction}`, degree.magnitude > 1 ? 'degree-double' : 'degree-single');
@@ -177,6 +183,13 @@
     }
 
     els.board.replaceChildren(grid);
+    // On a neck that scrolls sideways (phones), centre the chosen pattern. Relative rects work for left-handed (RTL) necks too.
+    const kept = [...grid.querySelectorAll('.note:not(.out-of-position)')].map((dot) => dot.getBoundingClientRect());
+    if (inPattern && kept.length) {
+      const board = els.board.getBoundingClientRect();
+      const middle = (Math.min(...kept.map((r) => r.left)) + Math.max(...kept.map((r) => r.right))) / 2;
+      els.board.scrollLeft += middle - (board.left + board.right) / 2;
+    }
     PageState.sync();
   }
 
@@ -187,7 +200,24 @@
     return c;
   }
 
-  /* ---- Position windows: five CAGED-style boxes anchored on the low-E root ---- */
+  /*
+   * The selected pattern as a (stringIndex, fret) → in-pattern test, or null for the
+   * whole neck. 3NPS patterns need a seven-note scale; otherwise those options are disabled.
+   */
+  function patternFilter(rootPc, scale, select, fretCount) {
+    if (!select) return null;
+    const sevenNotes = scale.steps.length === 7;
+    select.querySelectorAll('[data-three-nps] option').forEach((option) => { option.disabled = !sevenNotes; });
+    const nps = /^3nps-([1-7])$/.exec(select.value);
+    if (nps) {
+      const keys = sevenNotes ? threeNotesPerString(rootPc, scale, Number(nps[1]) - 1) : null;
+      return keys ? (string, fret) => keys.has(`${string}:${fret}`) : null;
+    }
+    const box = positionWindow(rootPc, select.value, fretCount);
+    return box ? (string, fret) => fret >= box.start && fret <= box.end : null;
+  }
+
+  /* ---- Position windows: five CAGED boxes (E, D, C, A, G shapes) anchored on the 6th-string root ---- */
   const POSITION_OFFSETS = [0, 2, 4, 7, 9];
   function positionWindow(rootPc, value, fretCount) {
     const index = Number(value) - 1;
@@ -295,6 +325,7 @@
       els.labelMode?.addEventListener(ev, render);
     });
     $('mode-strip')?.addEventListener('keydown', onStripKey);
+    document.addEventListener('instrumentchange', render);
   }
 
   function showSelfTest() {
@@ -317,7 +348,8 @@
     PageState.bind({ key: els.root, [modesPage ? 'mode' : 'scale']: els.scale, frets: els.frets, spelling: els.spelling, all: els.showAll, compare: els.compare, pos: els.position, labels: els.labelMode });
     PageState.wireShare();
     $('play-controls')?.append(Playback.button(modesPage ? 'Play mode' : 'Play scale', (done) =>
-      Playback.playMelody(Playback.scaleMidis(parseInt(els.root.value, 10), SCALES[els.scale.value].steps), done)));
+      Playback.playMelody(Playback.scaleUpDown(parseInt(els.root.value, 10), SCALES[els.scale.value].steps), done)));
+    $('play-controls')?.append(Playback.transport({ rootPc: () => parseInt(els.root.value, 10) }));
     wire();
     render();
     showSelfTest();

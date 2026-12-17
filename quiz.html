@@ -7,6 +7,9 @@
   <title>Fretboard Lab — Quiz</title>
   <meta name="description" content="Practice fretboard notes, intervals, chord tones, and Roman numerals with short untimed quizzes." />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <meta name="theme-color" content="#0d1117" />
   <link rel="stylesheet" href="quiz.css" />
 </head>
 <body>
@@ -28,7 +31,7 @@
     <p id="storage-notice" role="status"></p>
     <section id="quiz-setup" class="control-deck" aria-labelledby="setup-title">
       <h2 id="setup-title">Choose your practice</h2>
-      <p>10 questions. No timer. Learn from each answer, then retry what you missed.</p>
+      <p>10 untimed questions, or a 60-second drill. Learn from each answer, then retry what you missed.</p>
       <div id="activities" class="quiz-activities" role="group" aria-label="Quiz activity"></div>
       <form id="quiz-settings">
         <div class="quiz-settings-grid">
@@ -44,19 +47,22 @@
           <label data-for="notes">Target notes
             <select id="quiz-notes"><option value="natural">Natural notes</option><option value="chromatic">All notes (sharps / flats)</option></select>
           </label>
-          <label data-for="chords roman modes">Key
+          <label data-for="chords roman modes ear">Key
             <select id="quiz-key"></select>
           </label>
           <label data-for="chords roman">Scale / spelling context
             <select id="quiz-scale"><option value="major">Major</option><option value="natural_minor">Natural minor</option></select>
           </label>
-          <label data-for="chords">Chord difficulty
+          <label data-for="chords ear">Chord difficulty
             <select id="quiz-advanced"><option value="false">Major / minor triads</option><option value="true">Add diminished, augmented, dominant 7</option></select>
+          </label>
+          <label data-for="notes intervals chords roman modes ear">Pace
+            <select id="quiz-timer"><option value="0">Untimed · 10 questions</option><option value="60">60-second drill</option></select>
           </label>
         </div>
         <p id="activity-help"></p>
         <p id="quiz-error" role="alert"></p>
-        <button class="quiz-primary" type="submit">Start 10-question lesson</button>
+        <button id="quiz-start" class="quiz-primary" type="submit">Start 10-question lesson</button>
       </form>
     </section>
     <section id="quiz-session" class="instrument-stage" aria-labelledby="question-title" hidden>
@@ -64,6 +70,7 @@
       <h2 id="question-title" tabindex="-1"></h2>
       <p id="quiz-pool-note"></p>
       <div id="quiz-board" class="quiz-board" role="group" aria-label="Question fretboard"></div>
+      <div id="quiz-audio" class="quiz-audio"></div>
       <div id="quiz-options" class="quiz-options" role="group" aria-label="Answer choices"></div>
       <div id="quiz-feedback" role="status"></div>
       <div class="quiz-actions">
@@ -73,7 +80,7 @@
         <button id="quiz-end" type="button">End lesson</button>
       </div>
       <p id="quiz-hint-text"></p>
-      <p>Standard tuning. String 1 is high E. On location questions, use arrow keys to move and Enter or Space to answer.</p>
+      <p>Notes follow the tuning and capo in the instrument menu. String 1 is the highest string. On location questions, use arrow keys to move and Enter or Space to answer.</p>
     </section>
     <section id="quiz-results" class="instrument-stage" aria-labelledby="results-title" hidden>
       <h2 id="results-title" tabindex="-1"></h2>
@@ -100,6 +107,8 @@
     <span class="site-version" data-app-version>v1.0.0</span>
   </footer>
   <script src="fretboard.engine.js"></script>
+  <script src="app.js"></script>
+  <script src="playback.js"></script>
   <script src="quiz.engine.js"></script>
   <script src="quiz.js"></script>
 </body>

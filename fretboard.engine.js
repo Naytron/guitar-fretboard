@@ -12,13 +12,41 @@ const FLAT  = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B�
 
 /* Standard tuning, 6th string (low E) → 1st string (high E) */
 const STRINGS = [
-  { label: '6 · E', pc: 4 },
-  { label: '5 · A', pc: 9 },
-  { label: '4 · D', pc: 2 },
-  { label: '3 · G', pc: 7 },
-  { label: '2 · B', pc: 11 },
-  { label: '1 · e', pc: 4 },
+  { label: '6 · E', pc: 4, midi: 40 },
+  { label: '5 · A', pc: 9, midi: 45 },
+  { label: '4 · D', pc: 2, midi: 50 },
+  { label: '3 · G', pc: 7, midi: 55 },
+  { label: '2 · B', pc: 11, midi: 59 },
+  { label: '1 · e', pc: 4, midi: 64 },
 ];
+
+/* Open-string MIDI pitches, 6th string → 1st string. `flats` names the open strings. */
+const TUNINGS = {
+  standard:  { name: 'Standard', midis: [40, 45, 50, 55, 59, 64] },
+  half_down: { name: 'Half step down', midis: [39, 44, 49, 54, 58, 63], flats: true },
+  drop_d:    { name: 'Drop D', midis: [38, 45, 50, 55, 59, 64] },
+  dadgad:    { name: 'DADGAD', midis: [38, 45, 50, 55, 57, 62] },
+  open_g:    { name: 'Open G', midis: [38, 43, 50, 55, 59, 62] },
+  open_d:    { name: 'Open D', midis: [38, 45, 50, 54, 57, 62] },
+};
+
+/*
+ * Retune the shared STRINGS in place so every neck, quiz, and lesson follows
+ * one instrument. A capo raises every open string; frets then count from it.
+ */
+function applyTuning(tuningKey = 'standard', capo = 0) {
+  const tuning = TUNINGS[tuningKey] || TUNINGS.standard;
+  tuning.midis.forEach((open, index) => {
+    const midi = open + capo;
+    const name = nameFor(midi % 12, Boolean(tuning.flats));
+    Object.assign(STRINGS[index], {
+      midi,
+      pc: midi % 12,
+      label: `${6 - index} · ${index === 5 ? name.toLowerCase() : name}`,
+    });
+  });
+  return STRINGS;
+}
 
 /* Fingerboard inlay positions */
 const SINGLE_MARKERS = new Set([3, 5, 7, 9, 15, 17, 19, 21]);
@@ -227,9 +255,10 @@ function scalePrefersFlats(rootPc, scaleKey) {
 }
 
 function spellScale(rootPc, scale, useFlats) {
-  return scale.steps.length === 7
-    ? spellChord(rootPc, { steps: scale.steps, labels: ['R', '2', '3', '4', '5', '6', '7'] }, useFlats)
-    : scale.steps.map(step => nameFor((rootPc + step) % 12, useFlats));
+  // Chromatic has no degree letters to honour; everything else is spelled by degree (blues ♭5 = E♭, never D♯).
+  if (scale.steps.length === 12) return scale.steps.map(step => nameFor((rootPc + step) % 12, useFlats));
+  const labels = degreeLabelsFor(scale).map(degree => (degree.degree === 1 ? 'R' : degree.label));
+  return spellChord(rootPc, { steps: scale.steps, labels }, useFlats);
 }
 
 function diatonicChords(rootPc, scale, useSevenths = false, useFlats = keyPrefersFlats(rootPc, scale.family)) {
@@ -301,7 +330,7 @@ function runSelfTest() {
   const check = (label, got, want) => results.push({ label, ok: got === want, got, want });
 
   // Open strings, low → high, must read E A D G B E
-  check('open strings', STRINGS.map((s) => nameFor(s.pc, false)).join(' '), 'E A D G B E');
+  check('open strings', TUNINGS.standard.midis.map((midi) => nameFor(midi % 12, false)).join(' '), 'E A D G B E');
 
   // 12th fret equals the open string (octave) on every string
   const octaveOk = STRINGS.every((s) => noteAt(s.pc, 12) === s.pc);
@@ -377,6 +406,111 @@ function runChordSelfTest() {
   return { passed, results };
 }
 
+/*
+ * Three-notes-per-string pattern n (0–6) of a seven-note scale: it starts on
+ * scale degree n on the 6th string and climbs three scale notes per string.
+ * Returns a Set of "stringIndex:fret" keys (stringIndex 0 = 6th string).
+ */
+function threeNotesPerString(rootPc, scale, n) {
+  if (scale.steps.length !== 7 || n < 0 || n > 6) return null;
+  const startPc = (rootPc + scale.steps[n]) % 12;
+  const base = STRINGS[0].midi + ((startPc - STRINGS[0].pc + 12) % 12) - scale.steps[n];
+  const frets = Array.from({ length: 18 }, (_, k) => {
+    const index = n + k;
+    const pitch = base + scale.steps[index % 7] + 12 * Math.floor(index / 7);
+    return pitch - STRINGS[Math.floor(k / 3)].midi;
+  });
+  const shift = Math.min(...frets) < 0 ? 12 : 0;
+  return new Set(frets.map((fret, k) => `${Math.floor(k / 3)}:${fret + shift}`));
+}
+
+/*
+ * Movable CAGED chord shapes for standard tuning. Each shape names its root
+ * string (0 = 6th) and, per chord quality, fret offsets from the root fret
+ * (null = muted) with the fingering used when the shape is barred.
+ */
+const CHORD_SHAPES = [
+  { name: 'E shape', rootString: 0, chords: {
+    major: [[0, 2, 2, 1, 0, 0], [1, 3, 4, 2, 1, 1]],
+    minor: [[0, 2, 2, 0, 0, 0], [1, 3, 4, 1, 1, 1]],
+    dom7: [[0, 2, 0, 1, 0, 0], [1, 3, 1, 2, 1, 1]],
+    sus4: [[0, 2, 2, 2, 0, 0], [1, 2, 3, 4, 1, 1]],
+    augmented: [[0, 3, 2, 1, 1, 0], [1, 4, 3, 2, 2, 1]],
+    diminished: [[0, 1, 2, 0, null, null], [1, 2, 3, 1, null, null]],
+    dim7: [[0, 1, 2, 0, 2, 0], [1, 2, 3, 1, 4, 1]],
+  } },
+  { name: 'A shape', rootString: 1, chords: {
+    major: [[null, 0, 2, 2, 2, 0], [null, 1, 3, 3, 3, 1]],
+    minor: [[null, 0, 2, 2, 1, 0], [null, 1, 3, 4, 2, 1]],
+    dom7: [[null, 0, 2, 0, 2, 0], [null, 1, 3, 1, 4, 1]],
+    sus2: [[null, 0, 2, 2, 0, 0], [null, 1, 3, 4, 1, 1]],
+    sus4: [[null, 0, 2, 2, 3, 0], [null, 1, 2, 3, 4, 1]],
+    augmented: [[null, 0, 3, 2, 2, null], [null, 1, 4, 2, 3, null]],
+    diminished: [[null, 0, 1, 2, 1, null], [null, 1, 2, 4, 3, null]],
+    add9: [[null, 0, 2, 4, 2, 0], [null, 1, 2, 4, 3, 1]],
+  } },
+  { name: 'D shape', rootString: 2, chords: {
+    major: [[null, null, 0, 2, 3, 2], [null, null, 1, 2, 4, 3]],
+    minor: [[null, null, 0, 2, 3, 1], [null, null, 1, 3, 4, 2]],
+    dom7: [[null, null, 0, 2, 1, 2], [null, null, 1, 3, 2, 4]],
+    sus2: [[null, null, 0, 2, 3, 0], [null, null, 1, 2, 3, 1]],
+    sus4: [[null, null, 0, 2, 3, 3], [null, null, 1, 2, 3, 4]],
+    augmented: [[null, null, 0, 3, 3, 2], [null, null, 1, 3, 4, 2]],
+    diminished: [[null, null, 0, 1, 3, 1], [null, null, 1, 2, 4, 3]],
+    dim7: [[null, null, 0, 1, 0, 1], [null, null, 1, 3, 2, 4]],
+  } },
+  { name: 'C shape', rootString: 1, chords: {
+    major: [[null, 0, -1, -3, -2, -3], [null, 4, 3, 1, 2, 1]],
+    add9: [[null, 0, -1, -3, 0, -3], [null, 3, 2, 1, 4, 1]],
+  } },
+  { name: 'G shape', rootString: 0, chords: {
+    major: [[0, -1, -3, -3, -3, 0], [3, 2, 1, 1, 1, 4]],
+    dom7: [[0, -1, -3, -3, -3, -2], [4, 3, 1, 1, 1, 2]],
+  } },
+];
+
+/* True when the sounding notes are a complete voicing of the chord with its root in the bass (the 5th may be left out). */
+function isChordVoicing(rootPc, chord, frets) {
+  const sounding = frets.map((fret, index) => (fret === null ? null : (STRINGS[index].pc + fret) % 12)).filter((pc) => pc !== null);
+  const tones = chord.steps.map((step) => (rootPc + step) % 12);
+  const required = tones.filter((_, index) => chord.labels[index] !== '5');
+  return sounding[0] === rootPc && sounding.every((pc) => tones.includes(pc)) && required.every((pc) => sounding.includes(pc));
+}
+
+/* Playable voicings of a chord in the current tuning, lowest on the neck first. */
+function chordVoicings(rootPc, chordKey) {
+  const chord = CHORDS[chordKey];
+  return CHORD_SHAPES.flatMap((shape) => {
+    const template = shape.chords[chordKey];
+    if (!template) return [];
+    const [offsets, barreFingers] = template;
+    const lowest = Math.min(...offsets.filter((offset) => offset !== null));
+    let rootFret = (rootPc - STRINGS[shape.rootString].pc + 12) % 12;
+    if (rootFret + lowest < 0) rootFret += 12;
+    const frets = offsets.map((offset) => (offset === null ? null : rootFret + offset));
+    if (!isChordVoicing(rootPc, chord, frets)) return [];
+    // Skip shapes whose fretted notes span more than four frets: not playable for most hands.
+    const fretted = frets.filter((fret) => fret !== null && fret > 0);
+    if (Math.max(...fretted) - Math.min(...fretted) > 3) return [];
+    const minFret = rootFret + lowest;
+    // An open-position shape lets fret-0 strings ring open, so every other finger moves down one.
+    const fingers = frets.map((fret, index) => {
+      if (fret === null) return null;
+      if (minFret > 0) return barreFingers[index];
+      return fret === 0 ? 0 : barreFingers[index] - 1;
+    });
+    const barreStrings = fingers.map((finger, index) => (finger === 1 && frets[index] === minFret ? index : -1)).filter((index) => index >= 0);
+    return [{
+      shape: shape.name,
+      frets,
+      fingers,
+      minFret,
+      barre: minFret > 0 && barreStrings.length > 1 ? { fret: minFret, from: barreStrings[0], to: barreStrings[barreStrings.length - 1] } : null,
+      midis: frets.flatMap((fret, index) => (fret === null ? [] : [STRINGS[index].midi + fret])),
+    }];
+  }).sort((a, b) => a.minFret - b.minFret);
+}
+
 /* Expose for Node-based testing while staying browser-friendly */
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
@@ -384,5 +518,6 @@ if (typeof module !== 'undefined' && module.exports) {
     modeDegree, parentMajorPc, scaleDegreeLabels, degreeLabelsFor, modeCharacteristics,
     keyPrefersFlats, nameFor, spellChord, spellScale, scalePrefersFlats, diatonicChords, scaleSet, noteAt,
     intervalCategory, chordIntervals, runSelfTest, runChordSelfTest,
+    TUNINGS, applyTuning, threeNotesPerString, CHORD_SHAPES, isChordVoicing, chordVoicings,
   };
 }

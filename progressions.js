@@ -84,6 +84,12 @@
       return item;
     });
     els.progressionMap.replaceChildren(...progressionCards);
+
+    // The key's scale as one neck to solo on; playback lights up the current chord's tones on it.
+    const scaleNotes = spellScale(rootPc, scale, flats);
+    const scaleTones = { steps: scale.steps, labels: degreeLabelsFor(scale).map((degree) => (degree.degree === 1 ? 'R' : degree.label)) };
+    $('solo-scale').textContent = `${scaleNotes[0]} ${scale.name}`;
+    $('solo-fretboard').replaceChildren(renderChordFretboard(rootPc, scaleTones, scaleNotes, fretCount, els.labelMode.value));
     if (typeof LessonsUI !== 'undefined') {
       LessonsUI.update('progressions', { rootPc, scaleKey: els.scale.value, flats, pattern: progressionSteps() });
     }
@@ -111,8 +117,11 @@
     populate();
     PageState.bind({ key: els.root, scale: els.scale, spelling: els.spelling, chords: els.chordType, progression: els.progression, frets: els.frets, labels: els.labelMode });
     PageState.wireShare();
-    $('play-controls').append(Playback.button('Play progression', (done) =>
-      Playback.playProgression(sequence.map((chord) => Playback.chordMidis(chord.root, chord.steps)), done)));
+    const playSequence = (done) => Playback.playProgression(sequence.map((chord) => Playback.chordMidis(chord.root, chord.steps)), done);
+    $('play-controls').append(Playback.button('Play progression', playSequence));
+    // Tempo, loop, metronome and drone live with the solo neck, where backing-track practice happens.
+    $('solo-controls').append(Playback.button('Play backing track', playSequence), Playback.transport({ rootPc: () => Number(els.root.value) }));
+    document.addEventListener('instrumentchange', render);
     [els.root, els.scale, els.spelling, els.chordType, els.progression, els.frets, els.labelMode].forEach((control) => {
       control.addEventListener('change', render);
     });

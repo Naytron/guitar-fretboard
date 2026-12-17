@@ -7,6 +7,9 @@
   <title>Fretboard Lab — explore guitar scales across the neck</title>
   <meta name="description" content="A clean, interactive guitar fretboard for exploring accurate scale and mode notes across the neck. Defaults to G major." />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <meta name="theme-color" content="#0d1117" />
   <link rel="stylesheet" href="lessons.css" />
 </head>
 <body>
@@ -109,14 +112,25 @@
               </select>
             </div>
             <div class="control">
-              <label for="position"><span class="control-label">Position</span><span class="control-help">Highlight one neck window</span></label>
+              <label for="position"><span class="control-label">Position</span><span class="control-help">Highlight one playable pattern</span></label>
               <select id="position">
                 <option value="all" selected>Whole neck</option>
-                <option value="1">Position 1 · root on low E</option>
-                <option value="2">Position 2</option>
-                <option value="3">Position 3</option>
-                <option value="4">Position 4</option>
-                <option value="5">Position 5</option>
+                <optgroup label="CAGED positions (five-fret boxes)">
+                  <option value="1">Position 1 · E shape, root on 6th string</option>
+                  <option value="2">Position 2 · D shape, root on 4th string</option>
+                  <option value="3">Position 3 · C shape, root on 5th string</option>
+                  <option value="4">Position 4 · A shape, root on 5th string</option>
+                  <option value="5">Position 5 · G shape, root on 6th string</option>
+                </optgroup>
+                <optgroup label="Three notes per string (7-note scales)" data-three-nps>
+                  <option value="3nps-1">3NPS 1 · starts on degree 1</option>
+                  <option value="3nps-2">3NPS 2 · starts on degree 2</option>
+                  <option value="3nps-3">3NPS 3 · starts on degree 3</option>
+                  <option value="3nps-4">3NPS 4 · starts on degree 4</option>
+                  <option value="3nps-5">3NPS 5 · starts on degree 5</option>
+                  <option value="3nps-6">3NPS 6 · starts on degree 6</option>
+                  <option value="3nps-7">3NPS 7 · starts on degree 7</option>
+                </optgroup>
               </select>
             </div>
             <div class="control control-check">
@@ -176,7 +190,7 @@
       <footer class="stage-footer">
         <p id="selftest" class="selftest" role="status"></p>
         <p class="share-row"><button id="share-link" type="button" class="share-link">Copy link to this view</button> <span id="share-status" class="share-status" role="status"></span></p>
-        <p class="math-note"><span aria-hidden="true">⌁</span> Every position is calculated from standard tuning.</p>
+        <p class="math-note"><span aria-hidden="true">⌁</span> Every position is calculated from the selected tuning.</p>
       </footer>
     </section>
 
@@ -203,6 +217,7 @@
 
   <script src="practice-layout.js"></script>
   <script src="fretboard.engine.js"></script>
+  <script src="app.js"></script>
   <script src="page-state.js"></script>
   <script src="playback.js"></script>
   <script src="lessons.js"></script>

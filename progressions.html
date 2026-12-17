@@ -7,6 +7,9 @@
   <title>Fretboard Lab — map scale chord progressions</title>
   <meta name="description" content="Choose a key and scale to explore diatonic chords, Roman numerals, and common guitar chord progressions." />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <meta name="theme-color" content="#0d1117" />
   <link rel="stylesheet" href="lessons.css" />
 </head>
 <body>
@@ -127,6 +130,12 @@
         </div>
       </header>
       <ol id="progression-map" class="progression-map" aria-label="Selected chord progression"></ol>
+      <section class="solo-stage" aria-labelledby="solo-heading">
+        <h3 id="solo-heading">Solo over it: <span id="solo-scale"></span></h3>
+        <p class="stage-description">Play the progression as a backing track (open Tools to loop it or change the tempo). While each chord plays, its tones light up on this scale so you can land on them.</p>
+        <div id="solo-controls" class="play-controls"></div>
+        <div id="solo-fretboard" class="chord-fretboard solo-fretboard" data-follow-chord tabindex="0" role="region" aria-label="Scale to solo with"></div>
+      </section>
       <p class="stage-description">Each neck shows all positions of that chord's tones, not a single fingering. Scroll horizontally to explore more frets.</p>
       <p class="stage-description">Dots show the note above its interval: R = root, 3 = third, 5 = fifth. Use Dot labels to switch views.</p>
       <footer class="stage-footer">
@@ -171,6 +180,7 @@
 
   <script src="practice-layout.js"></script>
   <script src="fretboard.engine.js"></script>
+  <script src="app.js"></script>
   <script src="page-state.js"></script>
   <script src="playback.js"></script>
   <script src="lessons.js"></script>
